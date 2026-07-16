@@ -6,30 +6,27 @@ struct FolderLookSettingsView: View {
             Section {
                 FeatureHeader(
                     title: "Folder Look",
-                    subtitle: "The default folder art is a protected macOS system resource, not a safe live QOL tweak.",
+                    subtitle: "Replaces Finder’s generic-folder artwork without modifying macOS system resources.",
                     systemImage: "folder"
                 )
             }
 
-            Section("System Resources") {
-                LabeledContent("Generic icon") {
-                    Text("CoreTypes.bundle/Contents/Resources/GenericFolderIcon.icns")
+            Section("Active Artwork") {
+                LabeledContent("Current image") {
+                    Text("QOLFolderLook.png")
                         .textSelection(.enabled)
                 }
-                LabeledContent("Folder variants") {
-                    Text("IconsetResources.bundle/Contents/Resources/Folder_*.png")
-                        .textSelection(.enabled)
+                LabeledContent("Scope") {
+                    Text("Finder generic folders")
                 }
             }
 
             Section {
-                Text("/System/Library/CoreServices")
+                Text("/private/var/ammonia/core/tweaks/QOLFolderLook.png")
                     .font(.body.monospaced())
                     .textSelection(.enabled)
-            } header: {
-                Text("Location")
             } footer: {
-                Text("These files live on the sealed system volume and are served through IconServices caches. QOL does not modify them or hook Finder’s private icon pipeline.")
+                Text("QOL overrides Finder’s generic folder renderer. Custom folder icons, application icons, and the sealed system volume remain untouched.")
             }
         }
         .formStyle(.grouped)

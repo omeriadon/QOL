@@ -1,6 +1,7 @@
 @import AppKit;
 
 #import "QOLCursorController.h"
+#import "QOLFolderLookController.h"
 
 @interface QOLCursorRuntime : NSObject
 @end
@@ -22,6 +23,7 @@
         if (!finder && ![packageType isEqualToString:@"APPL"] &&
             ![knownSystemUI containsObject:processName]) return;
         [QOLCursorController install];
+        if (finder) [QOLFolderLookController install];
     });
 }
 
