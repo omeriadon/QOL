@@ -39,14 +39,14 @@ $(CURSOR_AGENT_TARGET): $(CURSOR_AGENT_SOURCES)
 	cp Sources/Tweak/CursorAgent/Info.plist $(CURSOR_AGENT_APP)/Contents/Info.plist
 	$(CC) -fobjc-arc -fblocks -fmodules -O2 -arch arm64 -isysroot "$(SDKROOT)" \
 		-I Sources/Tweak/Common -I Sources/Tweak/CursorGlobal \
-		-framework Foundation -framework AppKit -framework QuartzCore \
+		-framework Foundation -framework AppKit -framework QuartzCore -framework CoreImage \
 		-o $@ $(CURSOR_AGENT_SOURCES)
 
 $(CURSOR_TARGET): $(CURSOR_SOURCES)
 	@mkdir -p build
 	$(CC) -dynamiclib -fobjc-arc -fblocks -fmodules -O2 $(ARCHS) -isysroot "$(SDKROOT)" \
 		-I Sources/Tweak/Common -I Sources/Tweak/Cursor \
-		-framework Foundation -framework AppKit -framework QuartzCore \
+		-framework Foundation -framework AppKit -framework QuartzCore -framework CoreImage \
 		-install_name @rpath/libQOLCursor.dylib -o $@ $(CURSOR_SOURCES)
 
 clean:

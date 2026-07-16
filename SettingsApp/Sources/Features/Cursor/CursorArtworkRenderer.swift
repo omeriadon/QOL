@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage
 import SwiftUI
 
 @MainActor
@@ -28,7 +29,7 @@ enum CursorArtworkRenderer {
         let fill = color(settings.cursorFillColor, opacity: settings.cursorFillOpacity, fallback: .black)
         let outline = color(settings.cursorOutlineColor, opacity: settings.cursorOutlineOpacity, fallback: .white)
 
-        return NSImage(size: NSSize(width: canvasSize, height: canvasSize), flipped: true) { rect in
+        return NSImage(size: NSSize(width: canvasSize, height: canvasSize), flipped: false) { rect in
             let contentRect = rect.insetBy(dx: padding, dy: padding)
             if artwork == .arrow && settings.cursorShapeStyle == .roundedRectangle {
                 let radius = min(max(settings.cursorCornerRadius, 0), size * 0.5)
@@ -40,7 +41,7 @@ enum CursorArtworkRenderer {
                     path.lineWidth = outlineWidth
                     path.stroke()
                 }
-                return truse
+                return true
             }
             if artwork == .text {
                 let width = max(2, size * 0.20)
@@ -65,12 +66,11 @@ enum CursorArtworkRenderer {
             let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)
                 ?? NSImage(systemSymbolName: "arrow.up.left", accessibilityDescription: nil)!
             if settings.cursorOutlineEnabled {
-                let distance = max(0.5, outlineWidth)
-                for x in -1...1 {
-                    for y in -1...1 where x != 0 || y != 0 {
-                        draw(symbol, color: outline, in: contentRect.offsetBy(dx: CGFloat(x) * distance, dy: CGFloat(y) * distance))
-                    }
-                }
+                expandedMask(for: symbol, in: contentRect, canvasSize: canvasSize, outlineWidth: outlineWidth)?
+                    .draw(in: NSRect(x: 0, y: 0, width: canvasSize, height: canvasSize),
+                          from: .zero,
+                          operation: .sourceOver,
+                          fraction: outline.alphaComponent)
             }
             draw(symbol, color: fill, in: contentRect)
             return true
@@ -85,6 +85,43 @@ enum CursorArtworkRenderer {
             operation: .sourceOver,
             fraction: 1
         )
+    }
+
+    private static func expandedMask(
+        for symbol: NSImage,
+        in symbolRect: NSRect,
+        canvasSize: CGFloat,
+        outlineWidth: CGFloat
+    ) -> NSImage? {
+        let scale: CGFloat = 4
+        guard let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: max(1, Int(ceil(canvasSize * scale))),
+            pixelsHigh: max(1, Int(ceil(canvasSize * scale))),
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .calibratedRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ) else { return nil }
+        bitmap.size = NSSize(width: canvasSize, height: canvasSize)
+        guard let graphicsContext = NSGraphicsContext(bitmapImageRep: bitmap) else { return nil }
+
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = graphicsContext
+        draw(symbol, color: .black, in: symbolRect)
+        graphicsContext.flushGraphics()
+        NSGraphicsContext.restoreGraphicsState()
+
+        guard let input = bitmap.cgImage,
+              let filter = CIFilter(name: "CIMorphologyMaximum") else { return nil }
+        filter.setValue(CIImage(cgImage: input), forKey: kCIInputImageKey)
+        filter.setValue(max(1, ceil(outlineWidth * scale)), forKey: kCIInputRadiusKey)
+        guard let output = filter.outputImage,
+              let image = CIContext().createCGImage(output, from: output.extent) else { return nil }
+        return NSImage(cgImage: image, size: NSSize(width: canvasSize, height: canvasSize))
     }
 
     private static func color(_ color: Color, opacity: Double, fallback: NSColor) -> NSColor {

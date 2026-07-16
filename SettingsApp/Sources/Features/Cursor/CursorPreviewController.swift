@@ -2,9 +2,9 @@ import AppKit
 
 @MainActor
 enum CursorPreviewController {
-    static func setCursor(for settings: QOLSettings) {
-        let image = CursorArtworkRenderer.image(for: settings, artwork: .arrow)
-        let hotSpot = CursorArtworkRenderer.hotSpot(for: settings, artwork: .arrow)
+    static func setCursor(for settings: QOLSettings, artwork: CursorArtwork = .arrow) {
+        let image = CursorArtworkRenderer.image(for: settings, artwork: artwork)
+        let hotSpot = CursorArtworkRenderer.hotSpot(for: settings, artwork: artwork)
         NSCursor(image: image, hotSpot: hotSpot).set()
     }
 

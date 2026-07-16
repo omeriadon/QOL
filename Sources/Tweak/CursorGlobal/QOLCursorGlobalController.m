@@ -1,4 +1,5 @@
 @import AppKit;
+@import CoreImage;
 
 #import <dlfcn.h>
 
@@ -49,6 +50,45 @@ static void QOLDrawTintedSymbol(NSImage *symbol, NSColor *color, NSRect rect) {
           fromRect:NSZeroRect
          operation:NSCompositingOperationSourceOver
           fraction:1.0];
+}
+
+static NSImage *QOLExpandedSymbolMask(NSImage *symbol, NSRect symbolRect, CGFloat cursorSize,
+                                      CGFloat outlineWidth) {
+    static CIContext *context;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{ context = [CIContext contextWithOptions:nil]; });
+
+    CGFloat scale = 4.0;
+    NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc]
+        initWithBitmapDataPlanes:NULL
+                    pixelsWide:MAX(1, (NSInteger)ceil(cursorSize * scale))
+                    pixelsHigh:MAX(1, (NSInteger)ceil(cursorSize * scale))
+                 bitsPerSample:8
+               samplesPerPixel:4
+                    hasAlpha:YES
+                    isPlanar:NO
+              colorSpaceName:NSCalibratedRGBColorSpace
+                 bytesPerRow:0
+                bitsPerPixel:0];
+    bitmap.size = NSMakeSize(cursorSize, cursorSize);
+    NSGraphicsContext *bitmapContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
+    if (!bitmapContext) return nil;
+
+    [NSGraphicsContext saveGraphicsState];
+    NSGraphicsContext.currentContext = bitmapContext;
+    QOLDrawTintedSymbol(symbol, NSColor.blackColor, symbolRect);
+    [bitmapContext flushGraphics];
+    [NSGraphicsContext restoreGraphicsState];
+
+    CIFilter *morphology = [CIFilter filterWithName:@"CIMorphologyMaximum"];
+    [morphology setValue:[[CIImage alloc] initWithCGImage:bitmap.CGImage] forKey:kCIInputImageKey];
+    [morphology setValue:@(MAX(1.0, ceil(outlineWidth * scale))) forKey:kCIInputRadiusKey];
+    CIImage *output = morphology.outputImage;
+    CGImageRef image = output ? [context createCGImage:output fromRect:output.extent] : NULL;
+    if (!image) return nil;
+    NSImage *result = [[NSImage alloc] initWithCGImage:image size:NSMakeSize(cursorSize, cursorSize)];
+    CGImageRelease(image);
+    return result;
 }
 
 static CGImageRef QOLRenderCursor(NSString *symbolName, QOLCursorArtworkKind kind,
@@ -121,14 +161,10 @@ static CGImageRef QOLRenderCursor(NSString *symbolName, QOLCursorArtworkKind kin
         CGFloat inset = outlineEnabled ? MIN(outlineWidth * 1.5, cursorSize * 0.18) : 0;
         NSRect symbolRect = NSInsetRect(NSMakeRect(0, 0, cursorSize, cursorSize), inset, inset);
         if (outlineEnabled && symbol) {
-            CGFloat radius = MAX(0.5, outlineWidth);
-            for (NSInteger x = -1; x <= 1; x++) {
-                for (NSInteger y = -1; y <= 1; y++) {
-                    if (x == 0 && y == 0) continue;
-                    QOLDrawTintedSymbol(symbol, outline,
-                        NSOffsetRect(symbolRect, x * radius, y * radius));
-                }
-            }
+            NSImage *mask = QOLExpandedSymbolMask(symbol, symbolRect, cursorSize, outlineWidth);
+            [mask drawInRect:NSMakeRect(0, 0, cursorSize, cursorSize)
+                    fromRect:NSZeroRect operation:NSCompositingOperationSourceOver
+                     fraction:outline.alphaComponent];
         }
         if (symbol) QOLDrawTintedSymbol(symbol, fill, symbolRect);
     }

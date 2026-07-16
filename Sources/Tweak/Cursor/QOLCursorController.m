@@ -1,4 +1,5 @@
 @import AppKit;
+@import CoreImage;
 
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -104,6 +105,45 @@ static void QOLDrawSymbol(NSImage *symbol, NSColor *color, NSRect rect) {
         drawInRect:rect fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1.0];
 }
 
+static NSImage *QOLExpandedSymbolMask(NSImage *symbol, NSRect symbolRect, CGFloat canvasSize,
+                                      CGFloat outlineWidth) {
+    static CIContext *context;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{ context = [CIContext contextWithOptions:nil]; });
+
+    CGFloat scale = 4.0;
+    NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc]
+        initWithBitmapDataPlanes:NULL
+                    pixelsWide:MAX(1, (NSInteger)ceil(canvasSize * scale))
+                    pixelsHigh:MAX(1, (NSInteger)ceil(canvasSize * scale))
+                 bitsPerSample:8
+               samplesPerPixel:4
+                    hasAlpha:YES
+                    isPlanar:NO
+              colorSpaceName:NSCalibratedRGBColorSpace
+                 bytesPerRow:0
+                bitsPerPixel:0];
+    bitmap.size = NSMakeSize(canvasSize, canvasSize);
+    NSGraphicsContext *bitmapContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
+    if (!bitmapContext) return nil;
+
+    [NSGraphicsContext saveGraphicsState];
+    NSGraphicsContext.currentContext = bitmapContext;
+    QOLDrawSymbol(symbol, NSColor.blackColor, symbolRect);
+    [bitmapContext flushGraphics];
+    [NSGraphicsContext restoreGraphicsState];
+
+    CIFilter *morphology = [CIFilter filterWithName:@"CIMorphologyMaximum"];
+    [morphology setValue:[[CIImage alloc] initWithCGImage:bitmap.CGImage] forKey:kCIInputImageKey];
+    [morphology setValue:@(MAX(1.0, ceil(outlineWidth * scale))) forKey:kCIInputRadiusKey];
+    CIImage *output = morphology.outputImage;
+    CGImageRef image = output ? [context createCGImage:output fromRect:output.extent] : NULL;
+    if (!image) return nil;
+    NSImage *result = [[NSImage alloc] initWithCGImage:image size:NSMakeSize(canvasSize, canvasSize)];
+    CGImageRelease(image);
+    return result;
+}
+
 static NSCursor *QOLBuildCursor(NSDictionary<NSString *, id> *definition) {
     CGFloat size = MIN(MAX(QOLDouble(@"cursorSize", 22.0), 6.0), 64.0);
     BOOL outlineEnabled = QOLBool(@"cursorOutlineEnabled", YES);
@@ -117,7 +157,7 @@ static NSCursor *QOLBuildCursor(NSDictionary<NSString *, id> *definition) {
     NSString *kind = definition[@"kind"];
 
     NSImage *image = [NSImage imageWithSize:NSMakeSize(canvasSize, canvasSize)
-                                    flipped:YES
+                                    flipped:NO
                              drawingHandler:^BOOL(NSRect destinationRect) {
         NSRect contentRect = NSInsetRect(destinationRect, padding, padding);
         if ([kind isEqualToString:@"arrow"] &&
@@ -160,13 +200,9 @@ static NSCursor *QOLBuildCursor(NSDictionary<NSString *, id> *definition) {
             symbol = [NSImage imageWithSystemSymbolName:@"arrow.up.left" accessibilityDescription:nil];
         }
         if (outlineEnabled) {
-            CGFloat distance = MAX(0.5, outlineWidth);
-            for (NSInteger x = -1; x <= 1; x++) {
-                for (NSInteger y = -1; y <= 1; y++) {
-                    if (x || y) QOLDrawSymbol(symbol, outline,
-                        NSOffsetRect(contentRect, x * distance, y * distance));
-                }
-            }
+            NSImage *mask = QOLExpandedSymbolMask(symbol, contentRect, canvasSize, outlineWidth);
+            [mask drawInRect:destinationRect fromRect:NSZeroRect
+                    operation:NSCompositingOperationSourceOver fraction:outline.alphaComponent];
         }
         QOLDrawSymbol(symbol, fill, contentRect);
         return YES;
