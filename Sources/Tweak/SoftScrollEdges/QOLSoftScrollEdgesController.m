@@ -2,6 +2,7 @@
 
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import <QuartzCore/QuartzCore.h>
 
 #import "QOLPreferences.h"
 #import "QOLSoftScrollEdgesController.h"
@@ -18,6 +19,51 @@ static NSUInteger QOLPocketStyleOverrideCount;
 static NSMutableDictionary<NSString *, NSValue *> *QOLOriginalPocketStyleImplementations;
 static BOOL QOLRescannedAfterSwiftUIView;
 static NSInteger QOLSoftPocketStyleValue = 500;
+static const void *QOLSoftEdgeOverlaysKey = &QOLSoftEdgeOverlaysKey;
+static NSUInteger QOLCustomOverlayCount;
+
+@interface QOLSoftEdgeOverlay : NSVisualEffectView
+
+@property (nonatomic) BOOL topEdge;
+
+@end
+
+@implementation QOLSoftEdgeOverlay
+
+- (instancetype)initWithTopEdge:(BOOL)topEdge {
+    self = [super initWithFrame:NSZeroRect];
+    if (!self) return nil;
+    _topEdge = topEdge;
+    self.blendingMode = NSVisualEffectBlendingModeWithinWindow;
+    self.material = NSVisualEffectMaterialUnderWindowBackground;
+    self.state = NSVisualEffectStateActive;
+    self.autoresizingMask = NSViewWidthSizable | (topEdge ? NSViewMinYMargin : NSViewMaxYMargin);
+    self.wantsLayer = YES;
+    self.layer.masksToBounds = YES;
+
+    CAGradientLayer *mask = [CAGradientLayer layer];
+    mask.startPoint = CGPointMake(0.5, topEdge ? 0.0 : 1.0);
+    mask.endPoint = CGPointMake(0.5, topEdge ? 1.0 : 0.0);
+    mask.locations = @[@0.0, @0.42, @1.0];
+    mask.colors = @[
+        (__bridge id)[NSColor colorWithWhite:1.0 alpha:0.90].CGColor,
+        (__bridge id)[NSColor colorWithWhite:1.0 alpha:0.62].CGColor,
+        (__bridge id)[NSColor clearColor].CGColor,
+    ];
+    self.layer.mask = mask;
+    return self;
+}
+
+- (NSView *)hitTest:(NSPoint)point {
+    return nil;
+}
+
+- (void)layout {
+    [super layout];
+    self.layer.mask.frame = self.bounds;
+}
+
+@end
 
 static id QOLSoftStyle(void) {
     Class styleClass = NSClassFromString(@"NSScrollEdgeEffectStyle");
@@ -152,10 +198,37 @@ static void QOLApplyStyleToObject(id object) {
     }
 }
 
+static void QOLInstallCustomOverlays(NSScrollView *scrollView) {
+    if (!scrollView || !QOLBool(@"softScrollEdgesEnabled", YES)) return;
+    if (objc_getAssociatedObject(scrollView, QOLSoftEdgeOverlaysKey)) return;
+
+    NSView *documentView = scrollView.documentView;
+    if (!documentView) return;
+    NSSize clipSize = scrollView.contentView.bounds.size;
+    NSSize documentSize = documentView.bounds.size;
+    if (documentSize.height <= clipSize.height + 1.0 &&
+        documentSize.width <= clipSize.width + 1.0) {
+        return;
+    }
+
+    CGFloat edgeHeight = MIN(56.0, MAX(30.0, floor(clipSize.height * 0.115)));
+    QOLSoftEdgeOverlay *topOverlay = [[QOLSoftEdgeOverlay alloc] initWithTopEdge:YES];
+    QOLSoftEdgeOverlay *bottomOverlay = [[QOLSoftEdgeOverlay alloc] initWithTopEdge:NO];
+    topOverlay.frame = NSMakeRect(0.0, NSHeight(scrollView.bounds) - edgeHeight,
+                                  NSWidth(scrollView.bounds), edgeHeight);
+    bottomOverlay.frame = NSMakeRect(0.0, 0.0, NSWidth(scrollView.bounds), edgeHeight);
+    [scrollView addSubview:topOverlay positioned:NSWindowAbove relativeTo:nil];
+    [scrollView addSubview:bottomOverlay positioned:NSWindowAbove relativeTo:topOverlay];
+    objc_setAssociatedObject(scrollView, QOLSoftEdgeOverlaysKey,
+                             @[topOverlay, bottomOverlay], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    QOLCustomOverlayCount += 2;
+}
+
 static void QOLTraverseView(NSView *view) {
     if (!view) return;
     QOLApplyStyleToObject(view);
     if ([view isKindOfClass:NSScrollView.class]) {
+        QOLInstallCustomOverlays((NSScrollView *)view);
         QOLApplyStyleToObject(((NSScrollView *)view).contentView);
         QOLApplyStyleToObject(((NSScrollView *)view).documentView);
     }
@@ -260,6 +333,7 @@ static void QOLForceSetterOnClass(Class cls, IMP replacement, void (**original)(
     [diagnostics setInteger:QOLSoftStyleApplicationCount forKey:@"softScrollEdgesApplicationCount"];
     [diagnostics setInteger:QOLSwiftUIStyleOverrideCount forKey:@"softScrollEdgesSwiftUIOverrideCount"];
     [diagnostics setInteger:QOLPocketStyleOverrideCount forKey:@"softScrollEdgesPocketOverrideCount"];
+    [diagnostics setInteger:QOLCustomOverlayCount forKey:@"softScrollEdgesCustomOverlayCount"];
     [diagnostics setObject:NSDate.date forKey:@"softScrollEdgesLastTraversalDate"];
 }
 
