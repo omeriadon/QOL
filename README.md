@@ -10,7 +10,7 @@ QOL is a multi-feature quality-of-life tweak for macOS. It currently contains:
 - Folder Look: injects into Finder and replaces the folder icons with an image you choose.
 - Soft Scroll Edges: installs at application startup and redirects AppKit and SwiftUI hard or automatic scroll-edge effects to the soft style.
 
-The tweak is organized by feature under `Sources/Tweak`. Its settings app is a separate SwiftUI Xcode project under `SettingsApp`. Ammonia receives Dock and ordinary-AppKit/Finder components. They remain one QOL product. The Dock component registers cursor images globally with SkyLight, avoiding unsupported WindowServer injection.
+The tweak is organized by feature under `Sources/Tweak`. Its settings app is a separate SwiftUI Xcode project under `SettingsApp`. Ammonia receives Dock and ordinary-AppKit/Finder components. They remain one QOL product. A persistent user LaunchAgent registers cursor images from the active Aqua session using SkyLight, matching Mousecape's process model.
 
 ## Build
 

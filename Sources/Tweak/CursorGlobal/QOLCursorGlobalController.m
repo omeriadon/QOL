@@ -81,6 +81,10 @@ static CGImageRef QOLRenderCursor(NSString *symbolName, QOLCursorArtworkKind kin
     NSGraphicsContext.currentContext = context;
     [NSColor.clearColor setFill];
     NSRectFill(NSMakeRect(0, 0, cursorSize, cursorSize));
+    NSAffineTransform *skyLightOrientation = [NSAffineTransform transform];
+    [skyLightOrientation translateXBy:cursorSize yBy:0];
+    [skyLightOrientation scaleXBy:-1 yBy:1];
+    [skyLightOrientation concat];
 
     if (kind == QOLCursorArtworkArrow &&
         [QOLString(@"cursorShapeStyle", @"roundedRectangle") isEqualToString:@"roundedRectangle"]) {
@@ -256,7 +260,6 @@ static void QOLApplyCursors(void) {
 }
 
 + (void)install {
-    if (![NSProcessInfo.processInfo.processName isEqualToString:@"com.apple.dock.extra"]) return;
     QOLMainConnection = (QOLSLSMainConnectionIDFunction)dlsym(RTLD_DEFAULT, "SLSMainConnectionID");
     QOLRegisterCursorImages = (QOLSLSRegisterCursorWithImagesFunction)dlsym(
         RTLD_DEFAULT, "SLSRegisterCursorWithImages"
