@@ -6,15 +6,6 @@
 #import "QOLPreferences.h"
 
 typedef uint32_t (*QOLSLSMainConnectionIDFunction)(void);
-typedef int (*QOLSLSCopyRegisteredCursorImagesFunction)(
-    uint32_t connectionID,
-    char *cursorName,
-    CGSize *imageSize,
-    CGPoint *hotSpot,
-    NSUInteger *frameCount,
-    CGFloat *frameDuration,
-    CFArrayRef _Nullable * _Nonnull images
-);
 typedef int (*QOLSLSRegisterCursorWithImagesFunction)(
     uint32_t connectionID,
     char *cursorName,
@@ -27,26 +18,41 @@ typedef int (*QOLSLSRegisterCursorWithImagesFunction)(
     CFArrayRef images,
     int *seed
 );
+typedef int (*QOLCoreCursorUnregisterAllFunction)(uint32_t connectionID);
+typedef int (*QOLCoreCursorSetFunction)(uint32_t connectionID, int cursorID);
 
-static NSString *const QOLArrowIdentifier = @"com.apple.coregraphics.Arrow";
+typedef NS_ENUM(NSInteger, QOLCursorArtworkKind) {
+    QOLCursorArtworkSymbol,
+    QOLCursorArtworkArrow,
+    QOLCursorArtworkIBeam,
+};
+
 static NSString *const QOLCursorResultPath =
     @"/private/var/ammonia/core/tweaks/.qol-cursor-client-result.plist";
 
 static QOLSLSMainConnectionIDFunction QOLMainConnection;
-static QOLSLSCopyRegisteredCursorImagesFunction QOLCopyCursorImages;
 static QOLSLSRegisterCursorWithImagesFunction QOLRegisterCursorImages;
-static NSArray *QOLNativeArrowImages;
-static CGSize QOLNativeArrowSize;
-static CGPoint QOLNativeArrowHotSpot;
-static NSUInteger QOLNativeArrowFrameCount;
-static CGFloat QOLNativeArrowFrameDuration;
+static QOLCoreCursorUnregisterAllFunction QOLCoreCursorUnregisterAll;
+static QOLCoreCursorSetFunction QOLCoreCursorSet;
 
-static NSColor *QOLResolvedColor(NSString *key, NSColor *fallback, NSString *opacityKey, double fallbackOpacity) {
+static NSColor *QOLResolvedColor(NSString *key, NSColor *fallback, NSString *opacityKey,
+                                 double fallbackOpacity) {
     CGFloat opacity = MIN(MAX(QOLDouble(opacityKey, fallbackOpacity), 0.05), 1.0);
     return [QOLColor(key, fallback) colorWithAlphaComponent:opacity];
 }
 
-static CGImageRef QOLRenderArrow(CGFloat scale) CF_RETURNS_RETAINED {
+static void QOLDrawTintedSymbol(NSImage *symbol, NSColor *color, NSRect rect) {
+    NSImageSymbolConfiguration *configuration =
+        [NSImageSymbolConfiguration configurationWithPaletteColors:@[color]];
+    [[symbol imageWithSymbolConfiguration:configuration]
+        drawInRect:rect
+          fromRect:NSZeroRect
+         operation:NSCompositingOperationSourceOver
+          fraction:1.0];
+}
+
+static CGImageRef QOLRenderCursor(NSString *symbolName, QOLCursorArtworkKind kind,
+                                  CGFloat scale) CF_RETURNS_RETAINED {
     CGFloat cursorSize = MIN(MAX(QOLDouble(@"cursorSize", 22.0), 6.0), 64.0);
     NSInteger pixels = MAX(1, (NSInteger)ceil(cursorSize * scale));
     NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc]
@@ -70,42 +76,14 @@ static CGImageRef QOLRenderArrow(CGFloat scale) CF_RETURNS_RETAINED {
                                         @"cursorOutlineOpacity", 0.92);
     BOOL outlineEnabled = QOLBool(@"cursorOutlineEnabled", YES);
     CGFloat outlineWidth = MIN(MAX(QOLDouble(@"cursorOutlineWidth", 1.5), 0.5), 5.0);
-    NSString *style = QOLString(@"cursorShapeStyle", @"roundedRectangle");
 
     [NSGraphicsContext saveGraphicsState];
     NSGraphicsContext.currentContext = context;
     [NSColor.clearColor setFill];
     NSRectFill(NSMakeRect(0, 0, cursorSize, cursorSize));
 
-    if ([style isEqualToString:@"sfArrow"]) {
-        CGFloat inset = outlineEnabled ? MIN(outlineWidth, cursorSize * 0.16) : 0;
-        NSRect symbolRect = NSInsetRect(NSMakeRect(0, 0, cursorSize, cursorSize), inset, inset);
-        NSImage *symbol = [NSImage imageWithSystemSymbolName:@"pointer.arrow.ipad"
-                                  accessibilityDescription:nil];
-        if (!symbol) symbol = [NSImage imageWithSystemSymbolName:@"cursorarrow" accessibilityDescription:nil];
-        if (outlineEnabled && symbol) {
-            NSImageSymbolConfiguration *outlineConfiguration =
-                [NSImageSymbolConfiguration configurationWithPaletteColors:@[outline]];
-            NSImage *outlineSymbol = [symbol imageWithSymbolConfiguration:outlineConfiguration];
-            CGFloat radius = MAX(0.5, outlineWidth);
-            for (NSInteger x = -1; x <= 1; x++) {
-                for (NSInteger y = -1; y <= 1; y++) {
-                    if (x == 0 && y == 0) continue;
-                    [outlineSymbol drawInRect:NSOffsetRect(symbolRect, x * radius, y * radius)
-                                     fromRect:NSZeroRect
-                                    operation:NSCompositingOperationSourceOver
-                                     fraction:1.0];
-                }
-            }
-        }
-        NSImageSymbolConfiguration *fillConfiguration =
-            [NSImageSymbolConfiguration configurationWithPaletteColors:@[fill]];
-        [[symbol imageWithSymbolConfiguration:fillConfiguration]
-            drawInRect:symbolRect
-              fromRect:NSZeroRect
-             operation:NSCompositingOperationSourceOver
-              fraction:1.0];
-    } else {
+    if (kind == QOLCursorArtworkArrow &&
+        [QOLString(@"cursorShapeStyle", @"roundedRectangle") isEqualToString:@"roundedRectangle"]) {
         CGFloat halfStroke = outlineEnabled ? outlineWidth * 0.5 : 0;
         NSRect shapeRect = NSInsetRect(NSMakeRect(0, 0, cursorSize, cursorSize), halfStroke, halfStroke);
         CGFloat radius = MIN(MAX(QOLDouble(@"cursorCornerRadius", 11.0), 0.0), cursorSize * 0.5);
@@ -117,6 +95,38 @@ static CGImageRef QOLRenderArrow(CGFloat scale) CF_RETURNS_RETAINED {
             path.lineWidth = outlineWidth;
             [path stroke];
         }
+    } else if (kind == QOLCursorArtworkIBeam) {
+        CGFloat width = MAX(2.0, cursorSize * 0.18);
+        NSRect capsuleRect = NSMakeRect((cursorSize - width) * 0.5, cursorSize * 0.08,
+                                        width, cursorSize * 0.84);
+        NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:capsuleRect
+                                                             xRadius:width * 0.5
+                                                             yRadius:width * 0.5];
+        [fill setFill];
+        [path fill];
+        if (outlineEnabled) {
+            [outline setStroke];
+            path.lineWidth = outlineWidth;
+            [path stroke];
+        }
+    } else {
+        NSImage *symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:nil];
+        if (!symbol && kind == QOLCursorArtworkArrow) {
+            symbol = [NSImage imageWithSystemSymbolName:@"cursorarrow" accessibilityDescription:nil];
+        }
+        CGFloat inset = outlineEnabled ? MIN(outlineWidth * 1.5, cursorSize * 0.18) : 0;
+        NSRect symbolRect = NSInsetRect(NSMakeRect(0, 0, cursorSize, cursorSize), inset, inset);
+        if (outlineEnabled && symbol) {
+            CGFloat radius = MAX(0.5, outlineWidth);
+            for (NSInteger x = -1; x <= 1; x++) {
+                for (NSInteger y = -1; y <= 1; y++) {
+                    if (x == 0 && y == 0) continue;
+                    QOLDrawTintedSymbol(symbol, outline,
+                        NSOffsetRect(symbolRect, x * radius, y * radius));
+                }
+            }
+        }
+        if (symbol) QOLDrawTintedSymbol(symbol, fill, symbolRect);
     }
 
     [context flushGraphics];
@@ -125,49 +135,116 @@ static CGImageRef QOLRenderArrow(CGFloat scale) CF_RETURNS_RETAINED {
     return image ? CGImageRetain(image) : NULL;
 }
 
-static BOOL QOLRegisterArrow(NSArray *images, CGSize size, CGPoint hotSpot,
-                             NSUInteger frameCount, CGFloat frameDuration, int *errorOut) {
-    if (!QOLMainConnection || !QOLRegisterCursorImages || images.count == 0) return NO;
+static NSArray<NSDictionary<NSString *, id> *> *QOLCursorDefinitions(void) {
+    return @[
+        @{ @"identifier": @"com.apple.coregraphics.Arrow", @"symbol": @"pointer.arrow.ipad",
+           @"kind": @(QOLCursorArtworkArrow), @"tip": @YES },
+        @{ @"identifier": @"com.apple.coregraphics.IBeam", @"symbol": @"",
+           @"kind": @(QOLCursorArtworkIBeam), @"tip": @NO },
+        @{ @"identifier": @"com.apple.coregraphics.IBeamXOR", @"symbol": @"",
+           @"kind": @(QOLCursorArtworkIBeam), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.3", @"symbol": @"pointer.arrow.slash",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @YES },
+        @{ @"identifier": @"com.apple.cursor.4", @"symbol": @"arrow.counterclockwise",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.13", @"symbol": @"arrow.up.left",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @YES },
+        @{ @"identifier": @"com.apple.cursor.17", @"symbol": @"chevron.left",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.18", @"symbol": @"chevron.right",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.19", @"symbol": @"arrow.left.and.right",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.21", @"symbol": @"chevron.up",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.22", @"symbol": @"chevron.down",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.23", @"symbol": @"arrow.up.and.down",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.27", @"symbol": @"chevron.right",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.28", @"symbol": @"arrow.left.and.right",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.29", @"symbol": @"arrow.down.backward.and.arrow.up.forward",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.30", @"symbol": @"arrow.down.backward.and.arrow.up.forward",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.31", @"symbol": @"chevron.up",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.32", @"symbol": @"arrow.up.and.down",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.33", @"symbol": @"arrow.up.left.and.arrow.down.right",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.34", @"symbol": @"arrow.up.left.and.arrow.down.right",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.35", @"symbol": @"arrow.up.left.and.arrow.down.right",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.36", @"symbol": @"chevron.down",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.37", @"symbol": @"arrow.down.backward.and.arrow.up.forward",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+        @{ @"identifier": @"com.apple.cursor.38", @"symbol": @"chevron.left",
+           @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
+    ];
+}
+
+static BOOL QOLRegisterDefinition(NSDictionary<NSString *, id> *definition, int *errorOut) {
+    CGFloat cursorSize = MIN(MAX(QOLDouble(@"cursorSize", 22.0), 6.0), 64.0);
+    NSMutableArray *images = [NSMutableArray arrayWithCapacity:2];
+    for (NSNumber *scale in @[@1.0, @2.0]) {
+        CGImageRef image = QOLRenderCursor(definition[@"symbol"],
+                                           [definition[@"kind"] integerValue], scale.doubleValue);
+        if (image) [images addObject:CFBridgingRelease(image)];
+    }
+    if (images.count == 0) return NO;
+    CGPoint hotSpot = [definition[@"tip"] boolValue]
+        ? CGPointMake(cursorSize * 0.18, cursorSize * 0.16)
+        : CGPointMake(cursorSize * 0.5, cursorSize * 0.5);
     int seed = 0;
-    int error = QOLRegisterCursorImages(QOLMainConnection(), (char *)QOLArrowIdentifier.UTF8String,
-                                        true, true, size, hotSpot, frameCount, frameDuration,
-                                        (__bridge CFArrayRef)images, &seed);
+    int error = QOLRegisterCursorImages(
+        QOLMainConnection(), (char *)[definition[@"identifier"] UTF8String], true, true,
+        CGSizeMake(cursorSize, cursorSize), hotSpot, 1, 0,
+        (__bridge CFArrayRef)images, &seed
+    );
     if (errorOut) *errorOut = error;
     return error == 0;
 }
 
-static void QOLApplyArrow(void) {
-    int error = -1;
+static void QOLResetCoreCursorTable(uint32_t connectionID) {
+    if (!QOLCoreCursorUnregisterAll || !QOLCoreCursorSet) return;
+    QOLCoreCursorUnregisterAll(connectionID);
+    for (int cursorID = 0; cursorID < 45; cursorID++) QOLCoreCursorSet(connectionID, cursorID);
+}
+
+static void QOLApplyCursors(void) {
+    uint32_t connectionID = QOLMainConnection();
+    QOLResetCoreCursorTable(connectionID);
     BOOL enabled = QOLBool(@"cursorEnabled", YES);
-    BOOL success = NO;
-    if (!enabled) {
-        success = QOLRegisterArrow(QOLNativeArrowImages, QOLNativeArrowSize, QOLNativeArrowHotSpot,
-                                   QOLNativeArrowFrameCount, QOLNativeArrowFrameDuration, &error);
-    } else {
-        CGFloat cursorSize = MIN(MAX(QOLDouble(@"cursorSize", 22.0), 6.0), 64.0);
-        NSMutableArray *images = [NSMutableArray arrayWithCapacity:2];
-        for (NSNumber *scale in @[@1.0, @2.0]) {
-            CGImageRef image = QOLRenderArrow(scale.doubleValue);
-            if (image) [images addObject:CFBridgingRelease(image)];
+    NSMutableDictionary<NSString *, NSNumber *> *errors = [NSMutableDictionary dictionary];
+    NSInteger successes = 0;
+    if (enabled) {
+        for (NSDictionary<NSString *, id> *definition in QOLCursorDefinitions()) {
+            int error = -1;
+            if (QOLRegisterDefinition(definition, &error)) successes += 1;
+            errors[definition[@"identifier"]] = @(error);
         }
-        NSString *style = QOLString(@"cursorShapeStyle", @"roundedRectangle");
-        CGPoint hotSpot = [style isEqualToString:@"sfArrow"]
-            ? CGPointMake(cursorSize * 0.18, cursorSize * 0.16)
-            : CGPointMake(cursorSize * 0.5, cursorSize * 0.5);
-        success = QOLRegisterArrow(images, CGSizeMake(cursorSize, cursorSize), hotSpot, 1, 0, &error);
     }
+    if (QOLCoreCursorSet) QOLCoreCursorSet(connectionID, 0);
     [@{
         @"date": @([NSDate.date timeIntervalSince1970]),
         @"enabled": @(enabled),
-        @"success": @(success),
-        @"error": @(error),
-        @"scope": @"arrow-only"
+        @"successCount": @(successes),
+        @"expectedCount": @(QOLCursorDefinitions().count),
+        @"errors": errors,
+        @"coreResetAvailable": @(QOLCoreCursorUnregisterAll && QOLCoreCursorSet),
+        @"scope": @"mapped-set"
     } writeToFile:QOLCursorResultPath atomically:YES];
 }
 
 @interface QOLCursorGlobalController ()
 - (void)settingsDidChange:(NSNotification *)notification;
 @end
+
 
 @implementation QOLCursorGlobalController
 
@@ -181,41 +258,26 @@ static void QOLApplyArrow(void) {
 + (void)install {
     if (![NSProcessInfo.processInfo.processName isEqualToString:@"com.apple.dock.extra"]) return;
     QOLMainConnection = (QOLSLSMainConnectionIDFunction)dlsym(RTLD_DEFAULT, "SLSMainConnectionID");
-    QOLCopyCursorImages = (QOLSLSCopyRegisteredCursorImagesFunction)dlsym(
-        RTLD_DEFAULT, "SLSCopyRegisteredCursorImages"
-    );
     QOLRegisterCursorImages = (QOLSLSRegisterCursorWithImagesFunction)dlsym(
         RTLD_DEFAULT, "SLSRegisterCursorWithImages"
     );
-    if (!QOLMainConnection || !QOLCopyCursorImages || !QOLRegisterCursorImages) return;
-
-    CGSize size = CGSizeZero;
-    CGPoint hotSpot = CGPointZero;
-    NSUInteger frameCount = 0;
-    CGFloat frameDuration = 0;
-    CFArrayRef images = NULL;
-    int error = QOLCopyCursorImages(QOLMainConnection(), (char *)QOLArrowIdentifier.UTF8String,
-                                    &size, &hotSpot, &frameCount, &frameDuration, &images);
-    if (error != 0 || !images || CFArrayGetCount(images) == 0) {
-        if (images) CFRelease(images);
-        return;
-    }
-    QOLNativeArrowImages = CFBridgingRelease(images);
-    QOLNativeArrowSize = size;
-    QOLNativeArrowHotSpot = hotSpot;
-    QOLNativeArrowFrameCount = frameCount;
-    QOLNativeArrowFrameDuration = frameDuration;
+    QOLCoreCursorUnregisterAll = (QOLCoreCursorUnregisterAllFunction)dlsym(
+        RTLD_DEFAULT, "CoreCursorUnregisterAll"
+    );
+    QOLCoreCursorSet = (QOLCoreCursorSetFunction)dlsym(RTLD_DEFAULT, "CoreCursorSet");
+    if (!QOLMainConnection || !QOLRegisterCursorImages ||
+        !QOLCoreCursorUnregisterAll || !QOLCoreCursorSet) return;
 
     QOLCursorGlobalController *controller = self.sharedController;
     [NSDistributedNotificationCenter.defaultCenter addObserver:controller
                                                        selector:@selector(settingsDidChange:)
                                                            name:QOLSettingsDidChangeNotification
                                                          object:nil];
-    QOLApplyArrow();
+    QOLApplyCursors();
 }
 
 - (void)settingsDidChange:(NSNotification *)notification {
-    QOLApplyArrow();
+    QOLApplyCursors();
 }
 
 @end

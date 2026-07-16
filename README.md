@@ -25,4 +25,4 @@ xcodebuild -project SettingsApp/QOLSettings.xcodeproj -scheme QOLSettings -confi
 make deploy
 ```
 
-The install target copies content-hashed components into Ammonia's tweak directory, rescans Ammonia, then restarts Dock. Content-hashed filenames prevent Ammonia from reusing a stale trust registration after a rebuild. Soft Scroll Edges installs when an AppKit application starts. The cursor component registers cursor images globally through SkyLight and responds to settings changes live. Its first replacement checkpoint covers the Arrow cursor only.
+The install target copies content-hashed components into Ammonia's tweak directory, rescans Ammonia, then restarts Dock. Content-hashed filenames prevent Ammonia from reusing a stale trust registration after a rebuild. Soft Scroll Edges installs when an AppKit application starts. The cursor component follows Mousecape's global SkyLight registration model: reset CoreCursor's cached table, repopulate the system cursor IDs, register the complete mapped set, and refresh the active Arrow. Settings changes reapply the set live.

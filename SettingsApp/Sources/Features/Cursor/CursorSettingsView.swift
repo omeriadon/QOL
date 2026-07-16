@@ -56,8 +56,8 @@ struct CursorSettingsView: View {
             }
 
             Section {
-                Label("Global Arrow replacement is active.", systemImage: "checkmark.circle")
-                Label("Other cursor types remain native during this checkpoint.", systemImage: "cursorarrow.motionlines")
+                Label("The complete mapped cursor set is registered globally.", systemImage: "checkmark.circle")
+                Label("CoreCursor is refreshed whenever these settings change.", systemImage: "arrow.trianglehead.2.clockwise.rotate.90")
             } header: {
                 Text("System-wide status")
             }
