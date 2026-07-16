@@ -233,7 +233,10 @@ static void QOLApplyCursors(void) {
             errors[definition[@"identifier"]] = @(error);
         }
     }
-    if (QOLCoreCursorSet) QOLCoreCursorSet(connectionID, 0);
+    if (QOLCoreCursorSet) {
+        for (int cursorID = 0; cursorID < 45; cursorID++) QOLCoreCursorSet(connectionID, cursorID);
+        QOLCoreCursorSet(connectionID, 0);
+    }
     [@{
         @"date": @([NSDate.date timeIntervalSince1970]),
         @"enabled": @(enabled),

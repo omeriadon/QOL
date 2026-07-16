@@ -6,7 +6,7 @@
     <string>com.omeriadon.QOLCursorAgent</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/private/var/ammonia/core/tweaks/QOLCursorAgent</string>
+        <string>/private/var/ammonia/core/tweaks/QOLCursorAgent.app/Contents/MacOS/QOLCursorAgent</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
