@@ -1,6 +1,5 @@
 @import AppKit;
 
-#import "QOLCursorController.h"
 #import "QOLSoftScrollEdgesController.h"
 
 @interface QOLAppsRuntime : NSObject
@@ -17,7 +16,6 @@
             return;
         }
 
-        [QOLCursorController install];
         [QOLSoftScrollEdgesController install];
     });
 }

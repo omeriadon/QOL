@@ -16,6 +16,9 @@ final class QOLSettings {
     var musicPulseCornerRadius: Double { didSet { save(musicPulseCornerRadius, for: "musicPulseCornerRadius") } }
 
     var cursorEnabled: Bool { didSet { save(cursorEnabled, for: "cursorEnabled") } }
+    var cursorShapeStyle: CursorShapeStyle {
+        didSet { save(cursorShapeStyle.rawValue, for: "cursorShapeStyle") }
+    }
     var cursorFillColor: Color { didSet { saveColor(cursorFillColor, for: "cursorFillColor") } }
     var cursorFillOpacity: Double { didSet { save(cursorFillOpacity, for: "cursorFillOpacity") } }
     var cursorOutlineEnabled: Bool { didSet { save(cursorOutlineEnabled, for: "cursorOutlineEnabled") } }
@@ -39,6 +42,9 @@ final class QOLSettings {
         musicPulseCornerRadius = defaults.object(forKey: "musicPulseCornerRadius") as? Double ?? 14.0
 
         cursorEnabled = defaults.object(forKey: "cursorEnabled") as? Bool ?? true
+        cursorShapeStyle = CursorShapeStyle(
+            rawValue: defaults.string(forKey: "cursorShapeStyle") ?? ""
+        ) ?? .roundedRectangle
         cursorFillColor = Self.color(defaults: defaults, key: "cursorFillColor", fallback: .black)
         cursorFillOpacity = defaults.object(forKey: "cursorFillOpacity") as? Double ?? 1.0
         cursorOutlineEnabled = defaults.object(forKey: "cursorOutlineEnabled") as? Bool ?? true
@@ -49,6 +55,7 @@ final class QOLSettings {
         cursorCornerRadius = defaults.object(forKey: "cursorCornerRadius") as? Double ?? 11.0
 
         softScrollEdgesEnabled = defaults.object(forKey: "softScrollEdgesEnabled") as? Bool ?? true
+        writeWindowServerCursorConfiguration()
     }
 
     func applyChanges() {
@@ -80,15 +87,47 @@ final class QOLSettings {
 
     private func save(_ value: Any, for key: String) {
         defaults.set(value, forKey: key)
+        writeWindowServerCursorConfiguration()
         applyChanges()
     }
 
+    private func writeWindowServerCursorConfiguration() {
+        let configuration: [String: Any] = [
+            "enabled": cursorEnabled,
+            "shapeStyle": cursorShapeStyle.rawValue,
+            "fillColor": serializedColor(cursorFillColor),
+            "fillOpacity": cursorFillOpacity,
+            "outlineEnabled": cursorOutlineEnabled,
+            "outlineColor": serializedColor(cursorOutlineColor),
+            "outlineOpacity": cursorOutlineOpacity,
+            "outlineWidth": cursorOutlineWidth,
+            "size": cursorSize,
+            "cornerRadius": cursorCornerRadius,
+            "diagnosticOnly": true,
+            "schemaVersion": 1
+        ]
+        let url = URL(fileURLWithPath: "/private/var/ammonia/core/tweaks/.qol-cursor-config.plist")
+        guard let data = try? PropertyListSerialization.data(
+            fromPropertyList: configuration,
+            format: .binary,
+            options: 0
+        ) else { return }
+        try? data.write(to: url, options: .atomic)
+        try? FileManager.default.setAttributes(
+            [.posixPermissions: 0o644],
+            ofItemAtPath: url.path
+        )
+    }
+
     private func saveColor(_ color: Color, for key: String) {
-        guard let color = NSColor(color).usingColorSpace(.sRGB) else { return }
-        let serialized = [color.redComponent, color.greenComponent, color.blueComponent]
+        save(serializedColor(color), for: key)
+    }
+
+    private func serializedColor(_ color: Color) -> String {
+        guard let color = NSColor(color).usingColorSpace(.sRGB) else { return "0,0,0" }
+        return [color.redComponent, color.greenComponent, color.blueComponent]
             .map(String.init)
             .joined(separator: ",")
-        save(serialized, for: key)
     }
 
     private func post(name: String) {

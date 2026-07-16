@@ -8,7 +8,7 @@ struct CursorSettingsView: View {
             Section {
                 FeatureHeader(
                     title: "Cursor",
-                    subtitle: "Replaces the standard AppKit arrow with a static rounded rectangle, ranging from a square to a circle.",
+                    subtitle: "Replaces mapped macOS cursors at the WindowServer level. Changes require signing out.",
                     systemImage: "cursorarrow"
                 )
                 CursorPreview(settings: settings)
@@ -17,6 +17,12 @@ struct CursorSettingsView: View {
 
             Section("Fill") {
                 Toggle("Enable Custom Cursor", isOn: $settings.cursorEnabled)
+                Picker("Arrow style", selection: $settings.cursorShapeStyle) {
+                    ForEach(CursorShapeStyle.allCases) { style in
+                        Text(style.title).tag(style)
+                    }
+                }
+                .pickerStyle(.segmented)
                 LabeledContent("Size") {
                     Slider(value: $settings.cursorSize, in: 6...64)
                         .frame(width: 220)
@@ -25,6 +31,7 @@ struct CursorSettingsView: View {
                     Slider(value: $settings.cursorCornerRadius, in: 0...32)
                         .frame(width: 220)
                 }
+                .disabled(settings.cursorShapeStyle == .sfArrow)
                 ColorPicker("Color", selection: $settings.cursorFillColor, supportsOpacity: false)
                 LabeledContent("Opacity") {
                     Slider(value: $settings.cursorFillOpacity, in: 0.05...1.0)
@@ -46,6 +53,13 @@ struct CursorSettingsView: View {
                         .frame(width: 220)
                 }
                 .disabled(!settings.cursorOutlineEnabled)
+            }
+
+            Section {
+                Label("Diagnostic mode is installed first. It records WindowServer compatibility without replacing cursors.", systemImage: "stethoscope")
+                Label("Sign out is required after the diagnostic dylib is installed.", systemImage: "person.crop.circle.badge.clock")
+            } header: {
+                Text("System-wide status")
             }
         }
         .formStyle(.grouped)
