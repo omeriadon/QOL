@@ -100,9 +100,9 @@ static CGImageRef QOLRenderCursor(NSString *symbolName, QOLCursorArtworkKind kin
             [path stroke];
         }
     } else if (kind == QOLCursorArtworkIBeam) {
-        CGFloat width = MAX(2.0, cursorSize * 0.18);
-        NSRect capsuleRect = NSMakeRect((cursorSize - width) * 0.5, cursorSize * 0.08,
-                                        width, cursorSize * 0.84);
+        CGFloat width = MAX(2.0, cursorSize * 0.20);
+        NSRect capsuleRect = NSMakeRect((cursorSize - width) * 0.5, cursorSize * 0.02,
+                                        width, cursorSize * 0.96);
         NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:capsuleRect
                                                              xRadius:width * 0.5
                                                              yRadius:width * 0.5];
@@ -157,17 +157,17 @@ static NSArray<NSDictionary<NSString *, id> *> *QOLCursorDefinitions(void) {
            @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
         @{ @"identifier": @"com.apple.cursor.18", @"symbol": @"chevron.right",
            @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
-        @{ @"identifier": @"com.apple.cursor.19", @"symbol": @"arrow.left.and.right",
+        @{ @"identifier": @"com.apple.cursor.19", @"symbol": @"chevron.left.chevron.right",
            @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
         @{ @"identifier": @"com.apple.cursor.21", @"symbol": @"chevron.up",
            @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
         @{ @"identifier": @"com.apple.cursor.22", @"symbol": @"chevron.down",
            @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
-        @{ @"identifier": @"com.apple.cursor.23", @"symbol": @"arrow.up.and.down",
+        @{ @"identifier": @"com.apple.cursor.23", @"symbol": @"chevron.up.chevron.down",
            @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
         @{ @"identifier": @"com.apple.cursor.27", @"symbol": @"chevron.right",
            @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
-        @{ @"identifier": @"com.apple.cursor.28", @"symbol": @"arrow.left.and.right",
+        @{ @"identifier": @"com.apple.cursor.28", @"symbol": @"chevron.left.chevron.right",
            @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
         @{ @"identifier": @"com.apple.cursor.29", @"symbol": @"arrow.down.backward.and.arrow.up.forward",
            @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
@@ -175,7 +175,7 @@ static NSArray<NSDictionary<NSString *, id> *> *QOLCursorDefinitions(void) {
            @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
         @{ @"identifier": @"com.apple.cursor.31", @"symbol": @"chevron.up",
            @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
-        @{ @"identifier": @"com.apple.cursor.32", @"symbol": @"arrow.up.and.down",
+        @{ @"identifier": @"com.apple.cursor.32", @"symbol": @"chevron.up.chevron.down",
            @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },
         @{ @"identifier": @"com.apple.cursor.33", @"symbol": @"arrow.up.left.and.arrow.down.right",
            @"kind": @(QOLCursorArtworkSymbol), @"tip": @NO },

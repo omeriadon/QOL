@@ -4,32 +4,64 @@ NSString *const QOLDefaultsSuite = @"com.omeriadon.QOL";
 NSString *const QOLSettingsDidChangeNotification = @"com.omeriadon.QOL.settingsDidChange";
 NSString *const QOLMusicPulsePreviewNotification = @"com.omeriadon.QOL.previewMusicPulse";
 
+static NSString *const QOLCursorConfigurationPath =
+    @"/private/var/ammonia/core/tweaks/.qol-cursor-config.plist";
+
 NSUserDefaults *QOLDefaults(void) {
-    return [[NSUserDefaults alloc] initWithSuiteName:QOLDefaultsSuite];
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:QOLDefaultsSuite];
+    [defaults synchronize];
+    return defaults;
+}
+
+static id QOLValue(NSString *key) {
+    id value = [QOLDefaults() objectForKey:key];
+    if (value) return value;
+
+    static NSDictionary<NSString *, NSString *> *configurationKeys;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        configurationKeys = @{
+            @"cursorEnabled": @"enabled",
+            @"cursorShapeStyle": @"shapeStyle",
+            @"cursorFillColor": @"fillColor",
+            @"cursorFillOpacity": @"fillOpacity",
+            @"cursorOutlineEnabled": @"outlineEnabled",
+            @"cursorOutlineColor": @"outlineColor",
+            @"cursorOutlineOpacity": @"outlineOpacity",
+            @"cursorOutlineWidth": @"outlineWidth",
+            @"cursorSize": @"size",
+            @"cursorCornerRadius": @"cornerRadius",
+        };
+    });
+    NSString *configurationKey = configurationKeys[key];
+    if (!configurationKey) return nil;
+    NSDictionary *configuration =
+        [NSDictionary dictionaryWithContentsOfFile:QOLCursorConfigurationPath];
+    return configuration[configurationKey];
 }
 
 BOOL QOLBool(NSString *key, BOOL fallback) {
-    id value = [QOLDefaults() objectForKey:key];
+    id value = QOLValue(key);
     return value ? [value boolValue] : fallback;
 }
 
 double QOLDouble(NSString *key, double fallback) {
-    id value = [QOLDefaults() objectForKey:key];
+    id value = QOLValue(key);
     return value ? [value doubleValue] : fallback;
 }
 
 NSInteger QOLInteger(NSString *key, NSInteger fallback) {
-    id value = [QOLDefaults() objectForKey:key];
+    id value = QOLValue(key);
     return value ? [value integerValue] : fallback;
 }
 
 NSString *QOLString(NSString *key, NSString *fallback) {
-    id value = [QOLDefaults() objectForKey:key];
+    id value = QOLValue(key);
     return [value isKindOfClass:NSString.class] ? value : fallback;
 }
 
 NSData *QOLData(NSString *key) {
-    id value = [QOLDefaults() objectForKey:key];
+    id value = QOLValue(key);
     return [value isKindOfClass:NSData.class] ? value : nil;
 }
 

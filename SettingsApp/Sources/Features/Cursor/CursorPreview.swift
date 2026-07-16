@@ -5,15 +5,23 @@ struct CursorPreview: View {
     @State private var isHovering = false
 
     var body: some View {
-        ZStack {
+        VStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 18)
                 .fill(.quaternary)
+                .overlay {
+                    CursorGlyph(settings: settings, artwork: .arrow)
+                        .frame(width: settings.cursorSize * 2.0, height: settings.cursorSize * 2.0)
+                }
+                .frame(height: 94)
 
-            CursorGlyph(settings: settings)
-                .frame(width: settings.cursorSize * 2.0, height: settings.cursorSize * 2.0)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 82), spacing: 8)], spacing: 10) {
+                ForEach(CursorArtwork.allCases) { artwork in
+                    CursorPreviewItem(settings: settings, artwork: artwork)
+                }
+            }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Preview of the custom arrow cursor")
+        .accessibilityLabel("Preview of the custom cursor set")
         .onContinuousHover { phase in
             switch phase {
             case .active:

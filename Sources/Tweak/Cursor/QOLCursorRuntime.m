@@ -14,7 +14,9 @@
         NSString *processName = NSProcessInfo.processInfo.processName;
         NSSet<NSString *> *knownSystemUI = [NSSet setWithArray:@[
             @"Dock", @"SystemUIServer", @"ControlCenter", @"NotificationCenter",
-            @"notificationcenterui", @"WindowManager", @"MenuBarAgent"
+            @"notificationcenterui", @"WindowManager", @"MenuBarAgent",
+            @"ControlStrip", @"TextInputMenuAgent", @"NowPlaying",
+            @"Spotlight", @"SpotlightUI", @"ScreenSaverEngine"
         ]];
         BOOL finder = [bundleIdentifier isEqualToString:@"com.apple.finder"];
         if (!finder && ![packageType isEqualToString:@"APPL"] &&

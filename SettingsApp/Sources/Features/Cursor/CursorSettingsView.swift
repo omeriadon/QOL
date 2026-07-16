@@ -8,11 +8,11 @@ struct CursorSettingsView: View {
             Section {
                 FeatureHeader(
                     title: "Cursor",
-                    subtitle: "Registers custom cursors globally through SkyLight. Changes apply live.",
+                    subtitle: "Applies custom cursors across supported GUI processes. Changes apply live.",
                     systemImage: "cursorarrow"
                 )
                 CursorPreview(settings: settings)
-                    .frame(height: 150)
+                    .frame(height: 280)
             }
 
             Section("Fill") {
@@ -56,8 +56,8 @@ struct CursorSettingsView: View {
             }
 
             Section {
-                Label("The complete mapped cursor set is registered globally.", systemImage: "checkmark.circle")
-                Label("CoreCursor is refreshed whenever these settings change.", systemImage: "arrow.trianglehead.2.clockwise.rotate.90")
+                Label("The full common cursor set is injected into supported GUI processes.", systemImage: "checkmark.circle")
+                Label("The SkyLight fallback and active applications refresh when settings change.", systemImage: "arrow.trianglehead.2.clockwise.rotate.90")
             } header: {
                 Text("System-wide status")
             }

@@ -48,11 +48,11 @@ static NSDictionary<NSString *, NSDictionary<NSString *, id> *> *QOLSelectorDefi
         add(@[@"resizeRightCursor", @"_resizeRightCursor", @"_windowResizeEastCursor"],
             @"chevron.right", @"symbol", NO);
         add(@[@"resizeLeftRightCursor", @"_resizeLeftRightCursor", @"_horizontalResizeCursor",
-              @"_windowResizeEastWestCursor"], @"arrow.left.and.right", @"symbol", NO);
+              @"_windowResizeEastWestCursor"], @"chevron.left.chevron.right", @"symbol", NO);
         add(@[@"resizeUpCursor", @"_windowResizeNorthCursor"], @"chevron.up", @"symbol", NO);
         add(@[@"resizeDownCursor", @"_windowResizeSouthCursor"], @"chevron.down", @"symbol", NO);
         add(@[@"resizeUpDownCursor", @"_verticalResizeCursor", @"_windowResizeNorthSouthCursor"],
-            @"arrow.up.and.down", @"symbol", NO);
+            @"chevron.up.chevron.down", @"symbol", NO);
         add(@[@"_topLeftResizeCursor", @"_bottomRightResizeCursor",
               @"_windowResizeNorthWestCursor", @"_windowResizeSouthEastCursor",
               @"_windowResizeNorthWestSouthEastCursor"],
@@ -135,10 +135,10 @@ static NSCursor *QOLBuildCursor(NSDictionary<NSString *, id> *definition) {
             return YES;
         }
         if ([kind isEqualToString:@"ibeam"]) {
-            CGFloat width = MAX(2.0, size * 0.18);
+            CGFloat width = MAX(2.0, size * 0.20);
             NSRect capsule = NSMakeRect(NSMidX(contentRect) - width * 0.5,
-                                        NSMinY(contentRect) + size * 0.08,
-                                        width, size * 0.84);
+                                        NSMinY(contentRect) + size * 0.02,
+                                        width, size * 0.96);
             NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:capsule
                                                                  xRadius:width * 0.5 yRadius:width * 0.5];
             [fill setFill];
