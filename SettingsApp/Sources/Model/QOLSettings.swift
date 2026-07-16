@@ -103,7 +103,7 @@ final class QOLSettings {
             "outlineWidth": cursorOutlineWidth,
             "size": cursorSize,
             "cornerRadius": cursorCornerRadius,
-            "diagnosticOnly": true,
+            "diagnosticOnly": false,
             "schemaVersion": 1
         ]
         let url = URL(fileURLWithPath: "/private/var/ammonia/core/tweaks/.qol-cursor-config.plist")

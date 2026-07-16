@@ -8,7 +8,7 @@ struct CursorSettingsView: View {
             Section {
                 FeatureHeader(
                     title: "Cursor",
-                    subtitle: "Replaces mapped macOS cursors at the WindowServer level. Changes require signing out.",
+                    subtitle: "Registers custom cursors globally through SkyLight. Changes apply live.",
                     systemImage: "cursorarrow"
                 )
                 CursorPreview(settings: settings)
@@ -56,8 +56,8 @@ struct CursorSettingsView: View {
             }
 
             Section {
-                Label("Diagnostic mode is installed first. It records WindowServer compatibility without replacing cursors.", systemImage: "stethoscope")
-                Label("Sign out is required after the diagnostic dylib is installed.", systemImage: "person.crop.circle.badge.clock")
+                Label("Global Arrow replacement is active.", systemImage: "checkmark.circle")
+                Label("Other cursor types remain native during this checkpoint.", systemImage: "cursorarrow.motionlines")
             } header: {
                 Text("System-wide status")
             }
