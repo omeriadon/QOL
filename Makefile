@@ -2,15 +2,12 @@ SDKROOT := $(shell xcrun --show-sdk-path)
 CC := xcrun clang
 ARCHS := -arch arm64 -arch arm64e
 DOCK_TARGET := build/libQOLDock.dylib
-APPS_TARGET := build/libQOLAppKit.dylib
 CURSOR_AGENT_APP := build/QOLCursorAgent.app
 CURSOR_AGENT_TARGET := $(CURSOR_AGENT_APP)/Contents/MacOS/QOLCursorAgent
 CURSOR_TARGET := build/libQOLCursor.dylib
 COMMON_SOURCE := Sources/Tweak/Common/QOLPreferences.m
 DOCK_SOURCES := $(COMMON_SOURCE) Sources/Tweak/Common/QOLDockRuntime.m \
 	Sources/Tweak/MusicPulse/QOLMusicPulseController.m
-APPS_SOURCES := $(COMMON_SOURCE) Sources/Tweak/Common/QOLAppsRuntime.m \
-	$(shell find Sources/Tweak/SoftScrollEdges -name '*.m' -print)
 CURSOR_SOURCES := $(COMMON_SOURCE) $(shell find Sources/Tweak/Cursor -name '*.m' -print)
 CURSOR_SOURCES += $(shell find Sources/Tweak/FolderLook -name '*.m' -print)
 CURSOR_AGENT_SOURCES := $(COMMON_SOURCE) Sources/Tweak/CursorAgent/main.m \
@@ -18,22 +15,15 @@ CURSOR_AGENT_SOURCES := $(COMMON_SOURCE) Sources/Tweak/CursorAgent/main.m \
 
 .PHONY: all clean sign install rescan restart deploy
 
-all: $(DOCK_TARGET) $(APPS_TARGET) $(CURSOR_AGENT_TARGET) $(CURSOR_TARGET)
+all: $(DOCK_TARGET) $(CURSOR_AGENT_TARGET) $(CURSOR_TARGET)
 
 $(DOCK_TARGET): $(DOCK_SOURCES)
 	@mkdir -p build
 	$(CC) -dynamiclib -fobjc-arc -fblocks -fmodules -O2 $(ARCHS) -isysroot "$(SDKROOT)" \
 		-I Sources/Tweak/Common -I Sources/Tweak/MusicPulse \
-		-I Sources/Tweak/Cursor -I Sources/Tweak/CursorGlobal -I Sources/Tweak/SoftScrollEdges \
+		-I Sources/Tweak/Cursor -I Sources/Tweak/CursorGlobal \
 		-framework Foundation -framework AppKit -framework QuartzCore \
 		-install_name @rpath/libQOLDock.dylib -o $@ $(DOCK_SOURCES)
-
-$(APPS_TARGET): $(APPS_SOURCES)
-	@mkdir -p build
-	$(CC) -dynamiclib -fobjc-arc -fblocks -fmodules -O2 $(ARCHS) -isysroot "$(SDKROOT)" \
-		-I Sources/Tweak/Common -I Sources/Tweak/Cursor -I Sources/Tweak/SoftScrollEdges \
-		-framework Foundation -framework AppKit -framework QuartzCore \
-		-install_name @rpath/libQOLAppKit.dylib -o $@ $(APPS_SOURCES)
 
 $(CURSOR_AGENT_TARGET): $(CURSOR_AGENT_SOURCES)
 	@mkdir -p $(CURSOR_AGENT_APP)/Contents/MacOS
@@ -53,9 +43,8 @@ $(CURSOR_TARGET): $(CURSOR_SOURCES)
 clean:
 	rm -rf build
 
-sign: $(DOCK_TARGET) $(APPS_TARGET) $(CURSOR_AGENT_TARGET) $(CURSOR_TARGET)
+sign: $(DOCK_TARGET) $(CURSOR_AGENT_TARGET) $(CURSOR_TARGET)
 	codesign --force --sign - $(DOCK_TARGET)
-	codesign --force --sign - $(APPS_TARGET)
 	codesign --force --deep --sign - $(CURSOR_AGENT_APP)
 	codesign --force --sign - $(CURSOR_TARGET)
 
@@ -73,9 +62,6 @@ install: sign
 	@dock_hash=$$(shasum -a 256 $(DOCK_TARGET) | cut -c1-12); \
 		cp $(DOCK_TARGET) /private/var/ammonia/core/tweaks/libQOLDock-$$dock_hash.dylib; \
 		cp libQOLDock.dylib.whitelist /private/var/ammonia/core/tweaks/libQOLDock-$$dock_hash.dylib.whitelist
-	@app_hash=$$(shasum -a 256 $(APPS_TARGET) | cut -c1-12); \
-		cp $(APPS_TARGET) /private/var/ammonia/core/tweaks/libQOLAppKit-$$app_hash.dylib; \
-		cp libQOLAppKit.dylib.blacklist /private/var/ammonia/core/tweaks/libQOLAppKit-$$app_hash.dylib.blacklist
 	@cursor_hash=$$(shasum -a 256 $(CURSOR_TARGET) | cut -c1-12); \
 		cp $(CURSOR_TARGET) /private/var/ammonia/core/tweaks/libQOLCursor-$$cursor_hash.dylib; \
 		cp libQOLCursor.dylib.blacklist /private/var/ammonia/core/tweaks/libQOLCursor-$$cursor_hash.dylib.blacklist

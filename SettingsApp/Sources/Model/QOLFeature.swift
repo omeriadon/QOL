@@ -4,7 +4,6 @@ enum QOLFeature: String, CaseIterable, Identifiable {
     case musicPulse
     case cursor
     case folderLook
-    case softScrollEdges
 
     var id: Self { self }
 
@@ -13,7 +12,6 @@ enum QOLFeature: String, CaseIterable, Identifiable {
         case .musicPulse: "Music Pulse"
         case .cursor: "Cursor"
         case .folderLook: "Folder Look"
-        case .softScrollEdges: "Soft Scroll Edges"
         }
     }
 
@@ -22,7 +20,6 @@ enum QOLFeature: String, CaseIterable, Identifiable {
         case .musicPulse: "music.note"
         case .cursor: "cursorarrow"
         case .folderLook: "folder"
-        case .softScrollEdges: "scroll"
         }
     }
 }

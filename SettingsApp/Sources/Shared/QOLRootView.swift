@@ -20,8 +20,6 @@ struct QOLRootView: View {
                 CursorSettingsView(settings: settings)
             case .folderLook:
                 FolderLookSettingsView()
-            case .softScrollEdges:
-                SoftScrollEdgesSettingsView(settings: settings)
             }
         }
         .frame(minWidth: 720, minHeight: 540)

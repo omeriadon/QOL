@@ -28,8 +28,6 @@ final class QOLSettings {
     var cursorSize: Double { didSet { save(cursorSize, for: "cursorSize") } }
     var cursorCornerRadius: Double { didSet { save(cursorCornerRadius, for: "cursorCornerRadius") } }
 
-    var softScrollEdgesEnabled: Bool { didSet { save(softScrollEdgesEnabled, for: "softScrollEdgesEnabled") } }
-
     init() {
         let defaults = UserDefaults(suiteName: Self.suiteName) ?? .standard
         self.defaults = defaults
@@ -54,7 +52,6 @@ final class QOLSettings {
         cursorSize = defaults.object(forKey: "cursorSize") as? Double ?? 22.0
         cursorCornerRadius = defaults.object(forKey: "cursorCornerRadius") as? Double ?? 11.0
 
-        softScrollEdgesEnabled = defaults.object(forKey: "softScrollEdgesEnabled") as? Bool ?? true
         writeWindowServerCursorConfiguration()
     }
 
